@@ -1,0 +1,5 @@
+# Local environment overrides for start-emulator.ps1 (git-ignored).
+# Copy this file to start-emulator.local.ps1 and edit the values.
+
+# Default vault API base URL used when -BaseUrl is not passed on the command line.
+$BaseUrl = "http://your-server-host:8788"

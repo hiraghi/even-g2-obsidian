@@ -1,0 +1,18 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.ehpk
+.DS_Store
+
+# Environment / secrets
+.env
+.env.local
+
+# Per-environment local config (keep personal hosts, IPs, and paths out of git).
+# Copy the matching *.example file and edit it for your environment.
+obsidian-editor/client/app.json
+obsidian-editor/start-emulator.local.ps1
+
+# Agent / tooling artifacts
+.claude/
+result.md

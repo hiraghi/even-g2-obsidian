@@ -1,0 +1,10 @@
+{
+  "id": "even-g2-mirror",
+  "name": "Even G2 Mirror",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Mirrors active Obsidian editor text and IME composition state to Even G2.",
+  "author": "hiraghi",
+  "authorUrl": "https://github.com/hiraghi/even-g2-obsidian",
+  "isDesktopOnly": true
+}
