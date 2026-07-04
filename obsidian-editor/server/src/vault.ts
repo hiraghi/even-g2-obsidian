@@ -66,6 +66,7 @@ export async function listDir(vaultRoot: string, relPath: string): Promise<{ pat
 
 export async function readVaultFile(vaultRoot: string, relPath: string): Promise<FileReadResult> {
   const target = resolveSafe(vaultRoot, relPath);
+  assertMarkdownTarget(target);
   await assertExistingPathInsideVault(vaultRoot, target);
 
   try {

@@ -61,6 +61,35 @@ describe('state reducer', () => {
     expect(result.state.stack).toHaveLength(2)
   })
 
+  it('hides non-markdown files from tree lists and refuses to open them defensively', () => {
+    const clicked = reduce(loadedRecent(), { type: 'click' })
+    const tree = reduce(clicked.state, {
+      type: 'loadedTree',
+      path: '',
+      entries: [...treeEntries, { name: 'image.png', path: 'image.png', type: 'file', mtime: 1, size: 100 }],
+    }).state
+
+    expect(tree.current.mode).toBe('list')
+    if (tree.current.mode === 'list') {
+      expect(tree.current.items.map(item => item.label)).toEqual(['folder', 'note.md'])
+    }
+
+    const unsafe: AppState = {
+      ...tree,
+      current: {
+        mode: 'list',
+        kind: 'tree',
+        title: 'TREE',
+        path: '',
+        items: [{ label: 'image.png', kind: 'file', path: 'image.png' }],
+        selectedIndex: 0,
+      },
+    }
+    const result = reduce(unsafe, { type: 'click' })
+    expect(result.effect).toEqual({ kind: 'none' })
+    expect(result.state.stack).toHaveLength(tree.stack.length)
+  })
+
   it('loadedFile opens EDIT directly and preserves frontmatter', () => {
     const rawContent = '---\ntitle: Raw\n---\n# Body'
     const result = reduce(loadedRecent(), {

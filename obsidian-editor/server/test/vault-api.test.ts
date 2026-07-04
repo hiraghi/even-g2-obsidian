@@ -124,6 +124,15 @@ describe("obsidian vault api", () => {
       .send({ content: "not markdown" })
       .expect(400);
 
+    await writeFile(path.join(vaultRoot, "drafts", "image.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    await request(app)
+      .get("/api/file")
+      .query({ path: "drafts/image.png" })
+      .expect(400)
+      .expect(({ body }) => {
+        expect(body.error).toBe("path must end with .md");
+      });
+
     await request(app)
       .post("/api/file")
       .query({ path: "drafts/no-json.md" })

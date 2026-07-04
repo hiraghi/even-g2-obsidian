@@ -112,7 +112,7 @@ export function createRecentList(entries: VaultEntry[]): ListState {
     items: [
       { label: '[Browse vault...]', kind: 'browse-root', path: '' },
       { label: '[Obsidian mirror]', kind: 'mirror', path: '' },
-      ...entries.map(entryToListItem).filter(item => item.kind === 'file'),
+      ...entries.map(entryToListItem).filter(item => item.kind === 'file' && isMarkdownPath(item.path)),
     ],
     selectedIndex: 0,
   }
@@ -124,7 +124,7 @@ export function createTreeList(path: string, entries: VaultEntry[]): ListState {
     kind: 'tree',
     title: 'TREE',
     path,
-    items: entries.map(entryToListItem),
+    items: entries.map(entryToListItem).filter(item => item.kind !== 'file' || isMarkdownPath(item.path)),
     selectedIndex: 0,
   }
 }
@@ -274,6 +274,8 @@ function click(state: AppState, index?: number): { state: AppState; effect: Effe
   if (selected.kind === 'mirror') {
     return { state: selectedState, effect: { kind: 'openMirror' } }
   }
+
+  if (!isMarkdownPath(selected.path)) return { state: selectedState, effect: { kind: 'none' } }
 
   return { state: pushCurrent(selectedState), effect: { kind: 'openFile', path: selected.path } }
 }
@@ -692,6 +694,10 @@ function parentPath(path: string): string {
   const parts = path.split('/').filter(Boolean)
   parts.pop()
   return parts.join('/')
+}
+
+function isMarkdownPath(path: string): boolean {
+  return path.toLowerCase().endsWith('.md')
 }
 
 function clamp(value: number, min: number, max: number): number {
