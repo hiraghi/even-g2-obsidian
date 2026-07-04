@@ -241,6 +241,7 @@ function syncCompanionUi(): void {
       editor.setStatus(editorStatusText(current.status, current.message, current.ime.lookupFailed))
       editor.setBaseMtime(current.baseMtime)
       editor.setImeMode(current.ime.mode)
+      editor.setImeComposingActive(current.ime.reading !== '' || current.ime.pending !== '' || current.ime.candidates !== null)
       editor.setImeCandidatesVisible(current.ime.candidates !== null)
       editor.setContent(current.draft, current.cursor.offset)
       return
@@ -270,6 +271,9 @@ function syncCompanionUi(): void {
         onImeToggle: () => {
           void dispatchImmediate({ type: 'imeToggle' })
         },
+        onImeSetMode: mode => {
+          void dispatchImmediate({ type: 'imeSetMode', mode })
+        },
         onImeKey: key => {
           void dispatchImmediate({ type: 'imeKey', key })
         },
@@ -279,6 +283,7 @@ function syncCompanionUi(): void {
       },
     )
     editor.setImeMode(current.ime.mode)
+    editor.setImeComposingActive(current.ime.reading !== '' || current.ime.pending !== '' || current.ime.candidates !== null)
     editor.setImeCandidatesVisible(current.ime.candidates !== null)
     return
   }

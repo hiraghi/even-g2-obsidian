@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendRomaji, type RomajiState } from '../src/romaji'
+import { appendRomaji, canStartComposition, type RomajiState } from '../src/romaji'
 
 describe('appendRomaji', () => {
   it.each([
@@ -21,6 +21,16 @@ describe('appendRomaji', () => {
 
   it('keeps an unfinished consonant pending', () => {
     expect(type('k')).toEqual({ reading: '', pending: 'k' })
+  })
+})
+
+describe('canStartComposition', () => {
+  it('accepts table-derived starting characters and rejects non-starters', () => {
+    expect(canStartComposition('k')).toBe(true)
+    expect(canStartComposition('K')).toBe(true)
+    expect(canStartComposition('-')).toBe(true)
+    expect(canStartComposition('Backspace')).toBe(false)
+    expect(canStartComposition('1')).toBe(false)
   })
 })
 

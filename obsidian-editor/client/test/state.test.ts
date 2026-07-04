@@ -297,6 +297,52 @@ describe('state reducer', () => {
     }
   })
 
+  it('imeSetMode switches to kana and resets IME state when the mode changes', () => {
+    const result = reduce(openEdit(), { type: 'imeSetMode', mode: 'kana' })
+
+    expect(result.effect).toEqual({ kind: 'none' })
+    expect(result.state.current.mode).toBe('edit')
+    if (result.state.current.mode === 'edit') {
+      expect(result.state.current.ime).toEqual({ ...directIme(), mode: 'kana' })
+      expect(result.state.current.composing).toBeUndefined()
+    }
+  })
+
+  it('imeSetMode leaves an active composition untouched when setting the same mode', () => {
+    const kana = reduce(openEdit(), { type: 'imeSetMode', mode: 'kana' }).state
+    const composing = reduce(kana, { type: 'imeKey', key: 'k' }).state
+    const result = reduce(composing, { type: 'imeSetMode', mode: 'kana' })
+
+    expect(result.state).toBe(composing)
+    expect(result.effect).toEqual({ kind: 'none' })
+    expect(result.state.current.mode).toBe('edit')
+    if (result.state.current.mode === 'edit') {
+      expect(result.state.current.ime.pending).toBe('k')
+      expect(result.state.current.composing).toBe('k')
+    }
+  })
+
+  it('imeSetMode clears active composition when switching to direct', () => {
+    const kana = reduce(openEdit(), { type: 'imeSetMode', mode: 'kana' }).state
+    const composing = reduce(kana, { type: 'imeKey', key: 'k' }).state
+    const result = reduce(composing, { type: 'imeSetMode', mode: 'direct' })
+
+    expect(result.effect).toEqual({ kind: 'none' })
+    expect(result.state.current.mode).toBe('edit')
+    if (result.state.current.mode === 'edit') {
+      expect(result.state.current.ime).toEqual(directIme())
+      expect(result.state.current.composing).toBeUndefined()
+    }
+  })
+
+  it('imeSetMode is a no-op outside EDIT mode', () => {
+    const state = loadedRecent()
+    const result = reduce(state, { type: 'imeSetMode', mode: 'kana' })
+
+    expect(result.state).toBe(state)
+    expect(result.effect).toEqual({ kind: 'none' })
+  })
+
   it('kana IME supports arrow selection, enter commit, and cancel without editing draft', () => {
     const lookup = reduce(reduce(reduce(openEdit(), { type: 'imeToggle' }).state, { type: 'imeKey', key: 'k' }).state, {
       type: 'imeKey',

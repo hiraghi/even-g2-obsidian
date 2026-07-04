@@ -148,6 +148,13 @@ for (const key of Object.keys(KANA)) {
   for (let length = 1; length < key.length; length += 1) PREFIXES.add(key.slice(0, length))
 }
 
+const START_CHARS = new Set<string>(['-', ...Object.keys(KANA).map(key => key[0])])
+
+export function canStartComposition(char: string): boolean {
+  if (char.length !== 1) return false
+  return START_CHARS.has(char.toLowerCase())
+}
+
 export function appendRomaji(state: RomajiState, char: string): RomajiState {
   if (char.length !== 1) return state
   const lower = char.toLowerCase()

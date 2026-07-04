@@ -1,4 +1,5 @@
 import { moveOffsetByG2Line } from './glasses'
+import { canStartComposition } from './romaji'
 
 export interface CursorPosition {
   offset: number
@@ -20,6 +21,7 @@ export interface EditorHandle {
   setBaseMtime(baseMtime: number): void
   setContent(content: string, cursorOffset: number): void
   setImeMode(mode: 'direct' | 'kana'): void
+  setImeComposingActive(active: boolean): void
   setImeCandidatesVisible(visible: boolean): void
   unmount(): void
 }
@@ -34,6 +36,7 @@ export function mountEditor(
     onSave(): void
     onDiscard(): void
     onImeToggle?(): void
+    onImeSetMode?(mode: 'direct' | 'kana'): void
     onImeKey?(key: string): void
     onOsImeComposition?(): void
   },
@@ -82,7 +85,7 @@ export function mountEditor(
   let composing: string | undefined
   let draftBaseMtime = initial.baseMtime
   let imeMode: 'direct' | 'kana' = 'direct'
-  let imeCandidatesVisible = false
+  let imeComposingActive = false
   let lastValue = textarea.value
   let lastOffset = initialOffset
   let lastComposing: string | undefined
@@ -111,6 +114,21 @@ export function mountEditor(
 
   textarea.addEventListener('keydown', event => {
     if (event.isComposing || event.keyCode === 229) return
+    if (event.key === 'Convert') {
+      event.preventDefault()
+      callbacks.onImeSetMode?.('kana')
+      return
+    }
+    if (event.key === 'NonConvert') {
+      event.preventDefault()
+      callbacks.onImeSetMode?.('direct')
+      return
+    }
+    if (isZenkakuHankakuKey(event.key)) {
+      event.preventDefault()
+      callbacks.onImeToggle?.()
+      return
+    }
     if (event.ctrlKey && event.key === ' ') {
       event.preventDefault()
       callbacks.onImeToggle?.()
@@ -118,7 +136,7 @@ export function mountEditor(
     }
     if (imeMode === 'kana') {
       const imeKey = toImeKey(event)
-      if (imeKey && (imeCandidatesVisible || (imeKey !== 'ArrowUp' && imeKey !== 'ArrowDown'))) {
+      if (imeKey && (imeComposingActive || canStartComposition(imeKey))) {
         event.preventDefault()
         callbacks.onImeKey?.(imeKey)
         return
@@ -194,14 +212,21 @@ export function mountEditor(
       imeMode = next
       imeModeIndicator.textContent = next === 'kana' ? 'あ' : 'A'
     },
+    setImeComposingActive(next: boolean) {
+      imeComposingActive = next
+    },
     setImeCandidatesVisible(next: boolean) {
-      imeCandidatesVisible = next
+      void next
     },
     unmount() {
       document.removeEventListener('selectionchange', emitSelection)
       container.innerHTML = ''
     },
   }
+}
+
+function isZenkakuHankakuKey(key: string): boolean {
+  return key === 'Zenkaku' || key === 'Hankaku' || key === 'ZenkakuHankaku' || key === 'KanjiMode'
 }
 
 function toImeKey(event: KeyboardEvent): string | null {

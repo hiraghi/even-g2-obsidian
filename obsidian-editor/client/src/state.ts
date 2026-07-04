@@ -73,6 +73,7 @@ export type AppEvent =
   | { type: 'restoreDraft'; path: string; baseMtime: number; draft: string; cursor: EditState['cursor']; isNew?: boolean }
   | { type: 'editInput'; draft: string; cursor: EditState['cursor']; composing?: string }
   | { type: 'imeToggle' }
+  | { type: 'imeSetMode'; mode: 'direct' | 'kana' }
   | { type: 'imeKey'; key: string }
   | { type: 'imeCandidates'; text: string; candidates: string[]; error?: boolean }
   | { type: 'osImeDetected' }
@@ -170,6 +171,8 @@ export function reduce(state: AppState, ev: AppEvent): { state: AppState; effect
   if (ev.type === 'editInput') return editInput(state, ev)
 
   if (ev.type === 'imeToggle') return imeToggle(state)
+
+  if (ev.type === 'imeSetMode') return imeSetMode(state, ev.mode)
 
   if (ev.type === 'imeKey') return imeKey(state, ev.key)
 
@@ -337,6 +340,13 @@ function imeToggle(state: AppState): { state: AppState; effect: Effect } {
   const current = state.current
   if (current.mode !== 'edit') return { state, effect: { kind: 'none' } }
   const mode = current.ime.mode === 'direct' ? 'kana' : 'direct'
+  return imeSetMode(state, mode)
+}
+
+function imeSetMode(state: AppState, mode: ImeState['mode']): { state: AppState; effect: Effect } {
+  const current = state.current
+  if (current.mode !== 'edit') return { state, effect: { kind: 'none' } }
+  if (current.ime.mode === mode) return { state, effect: { kind: 'none' } }
   return {
     state: { ...state, current: { ...current, ime: createIme(mode), composing: undefined, message: undefined } },
     effect: { kind: 'none' },
