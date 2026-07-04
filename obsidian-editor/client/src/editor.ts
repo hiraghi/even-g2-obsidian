@@ -50,6 +50,10 @@ export function mountEditor(
   status.className = 'editor-status'
   status.textContent = initial.status ?? 'Editing'
 
+  const imeModeIndicator = document.createElement('span')
+  imeModeIndicator.className = 'editor-ime-mode'
+  imeModeIndicator.textContent = 'A'
+
   const save = document.createElement('button')
   save.type = 'button'
   save.textContent = 'Save'
@@ -68,7 +72,7 @@ export function mountEditor(
   textarea.wrap = 'soft'
   textarea.setAttribute('aria-label', `Edit ${initial.path}`)
 
-  toolbar.append(status, save, discard)
+  toolbar.append(status, imeModeIndicator, save, discard)
   root.append(toolbar, textarea)
   container.append(root)
 
@@ -188,6 +192,7 @@ export function mountEditor(
     },
     setImeMode(next: 'direct' | 'kana') {
       imeMode = next
+      imeModeIndicator.textContent = next === 'kana' ? 'あ' : 'A'
     },
     setImeCandidatesVisible(next: boolean) {
       imeCandidatesVisible = next

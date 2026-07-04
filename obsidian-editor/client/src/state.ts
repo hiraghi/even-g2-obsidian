@@ -41,6 +41,7 @@ export interface ImeState extends RomajiState {
   raw: string
   candidates: string[] | null
   selected: number
+  lookupFailed: boolean
 }
 
 export interface MirrorState {
@@ -73,7 +74,7 @@ export type AppEvent =
   | { type: 'editInput'; draft: string; cursor: EditState['cursor']; composing?: string }
   | { type: 'imeToggle' }
   | { type: 'imeKey'; key: string }
-  | { type: 'imeCandidates'; text: string; candidates: string[] }
+  | { type: 'imeCandidates'; text: string; candidates: string[]; error?: boolean }
   | { type: 'osImeDetected' }
   | { type: 'openMirror' }
   | { type: 'mirrorUpdate'; path: string; text: string; cursorOffset: number; composing?: string | null }
@@ -349,6 +350,7 @@ function imeKey(state: AppState, key: string): { state: AppState; effect: Effect
   if (current.ime.candidates !== null) {
     if (key === 'ArrowUp') return { state: moveImeSelection(state, -1), effect: { kind: 'none' } }
     if (key === 'ArrowDown') return { state: moveImeSelection(state, 1), effect: { kind: 'none' } }
+    if (key === 'Space') return { state: moveImeSelection(state, 1, { wrap: true }), effect: { kind: 'none' } }
     if (/^[1-9]$/.test(key)) return confirmImeCandidate(state, Number(key) - 1)
     if (key === 'Enter') return confirmImeCandidate(state)
     if (key === 'Escape') return cancelIme(state)
@@ -364,7 +366,7 @@ function imeKey(state: AppState, key: string): { state: AppState; effect: Effect
   if (key === 'Space') {
     if (!current.ime.reading) return { state, effect: { kind: 'none' } }
     return {
-      state: { ...state, current: { ...current, ime: { ...current.ime, candidates: null, selected: 0 } } },
+      state: { ...state, current: { ...current, ime: { ...current.ime, candidates: null, selected: 0, lookupFailed: false } } },
       effect: { kind: 'imeLookup', text: current.ime.reading },
     }
   }
@@ -377,6 +379,7 @@ function imeKey(state: AppState, key: string): { state: AppState; effect: Effect
     raw: current.ime.raw + key,
     candidates: null,
     selected: 0,
+    lookupFailed: false,
   }
   const nextState = { ...state, current: { ...current, ime: nextIme, composing: imeComposing(nextIme), message: undefined } }
   if (converted.reading !== current.ime.reading && converted.reading.length > 0) {
@@ -393,8 +396,15 @@ function imeCandidates(
   if (current.mode !== 'edit' || current.ime.mode !== 'kana' || current.ime.reading !== ev.text) {
     return { state, effect: { kind: 'none' } }
   }
+  if (ev.error) {
+    const nextIme = { ...current.ime, candidates: null, selected: 0, lookupFailed: true }
+    return {
+      state: { ...state, current: { ...current, ime: nextIme, composing: imeComposing(nextIme) } },
+      effect: { kind: 'none' },
+    }
+  }
   const candidates = ev.candidates.length > 0 ? ev.candidates : [current.ime.reading]
-  const nextIme = { ...current.ime, candidates, selected: 0 }
+  const nextIme = { ...current.ime, candidates, selected: 0, lookupFailed: false }
   return {
     state: { ...state, current: { ...current, ime: nextIme, composing: imeComposing(nextIme) } },
     effect: { kind: 'none' },
@@ -413,11 +423,14 @@ function osImeDetected(state: AppState): { state: AppState; effect: Effect } {
   }
 }
 
-function moveImeSelection(state: AppState, delta: number): AppState {
+function moveImeSelection(state: AppState, delta: number, opts: { wrap?: boolean } = {}): AppState {
   const current = state.current
   if (current.mode !== 'edit' || current.ime.candidates === null) return state
+  const length = current.ime.candidates.length
+  if (length === 0) return state
   const max = Math.max(0, current.ime.candidates.length - 1)
-  return { ...state, current: { ...current, ime: { ...current.ime, selected: clamp(current.ime.selected + delta, 0, max) } } }
+  const selected = opts.wrap ? (current.ime.selected + delta + length) % length : clamp(current.ime.selected + delta, 0, max)
+  return { ...state, current: { ...current, ime: { ...current.ime, selected } } }
 }
 
 function confirmImeCandidate(state: AppState, selected = state.current.mode === 'edit' ? state.current.ime.selected : 0): { state: AppState; effect: Effect } {
@@ -442,8 +455,8 @@ function backspaceIme(state: AppState): { state: AppState; effect: Effect } {
   const ime = current.ime
   const nextIme: ImeState =
     ime.pending.length > 0
-      ? { ...ime, pending: ime.pending.slice(0, -1), raw: ime.raw.slice(0, -1), candidates: null, selected: 0 }
-      : { ...ime, reading: ime.reading.slice(0, -1), raw: ime.raw.slice(0, -1), candidates: null, selected: 0 }
+      ? { ...ime, pending: ime.pending.slice(0, -1), raw: ime.raw.slice(0, -1), candidates: null, selected: 0, lookupFailed: false }
+      : { ...ime, reading: ime.reading.slice(0, -1), raw: ime.raw.slice(0, -1), candidates: null, selected: 0, lookupFailed: false }
   return {
     state: { ...state, current: { ...current, ime: nextIme, composing: imeComposing(nextIme) } },
     effect: nextIme.reading ? { kind: 'imeLookup', text: nextIme.reading } : { kind: 'none' },
@@ -599,7 +612,7 @@ function createMirror(path: string, text: string, cursorOffset: number, composin
 }
 
 function createIme(mode: ImeState['mode']): ImeState {
-  return { mode, reading: '', pending: '', raw: '', candidates: null, selected: 0 }
+  return { mode, reading: '', pending: '', raw: '', candidates: null, selected: 0, lookupFailed: false }
 }
 
 function imeComposing(ime: ImeState): string | undefined {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   editLineUnits,
+  EDIT_BODY_BOX,
   fitListRow,
   formatEdit,
   formatMirror,
@@ -11,10 +12,13 @@ import {
   paginateEdit,
   renderEditDraft,
   renderFlushDelay,
+  SINGLE_LINE_SAFETY_PX,
   type EditPage,
 } from '../src/glasses'
-import type { MeasureFn } from '../src/paginate'
+import { createPretextMeasure, type MeasureFn } from '../src/paginate'
 import type { AppState, EditState, ListItem, MirrorState } from '../src/state'
+
+const singleLineWidthPx = EDIT_BODY_BOX.widthPx - SINGLE_LINE_SAFETY_PX
 
 const measure: MeasureFn = text => {
   const lines = text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 30)), 0)
@@ -23,6 +27,11 @@ const measure: MeasureFn = text => {
 
 const wrapFive: MeasureFn = text => {
   const lines = text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 5)), 0)
+  return { lineCount: lines }
+}
+
+const wrapForty: MeasureFn = text => {
+  const lines = text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 40)), 0)
   return { lineCount: lines }
 }
 
@@ -45,21 +54,78 @@ describe('edit glasses formatting', () => {
   it('includes caret marker and Ln/Col header', () => {
     const text = formatEdit(editState({ draft: 'hello', cursor: { offset: 2, line: 1, col: 3 } }))
 
-    expect(text).toContain('EDIT note.md Ln 1,Col 3')
-    expect(text).toContain('[A]')
+    expect(text.split('\n')[0]).toBe('EDIT[A] note.md Ln 1,Col 3')
     expect(text).toContain('he▌llo')
   })
 
   it('shows kana IME mode and selected candidates', () => {
     const text = formatEdit(
       editState({
-        ime: { mode: 'kana', reading: 'か', pending: '', raw: 'ka', candidates: ['蚊', '課'], selected: 1 },
+        ime: { mode: 'kana', reading: 'か', pending: '', raw: 'ka', candidates: ['蚊', '課'], selected: 1, lookupFailed: false },
         composing: 'か',
       }),
     )
 
-    expect(text).toContain('[あ]')
+    expect(text.split('\n')[0]).toBe('EDIT[あ] note.md Ln 1,Col 1')
     expect(text).toContain('1:蚊 [2:課]')
+  })
+
+  it('fits long IME candidate footers to one measured display line', () => {
+    const pretextMeasure = createPretextMeasure()
+    const footer = formatEdit(
+      editState({
+        ime: {
+          mode: 'kana',
+          reading: 'ながい',
+          pending: '',
+          raw: 'nagai',
+          candidates: [
+            'extraordinarilylongcandidateone',
+            'extraordinarilylongcandidatetwo',
+            'extraordinarilylongcandidatethree',
+            'extraordinarilylongcandidatefour',
+          ],
+          selected: 0,
+          lookupFailed: false,
+        },
+        composing: 'ながい',
+      }),
+      pretextMeasure,
+    )
+      .split('\n')
+      .at(-1)
+
+    expect(footer).toBeDefined()
+    expect(footer?.endsWith('...')).toBe(true)
+    expect(pretextMeasure(footer ?? '', singleLineWidthPx).lineCount).toBe(1)
+  })
+
+  it('places the IME mode marker at the start of the EDIT header', () => {
+    const directHeader = formatEdit(editState()).split('\n')[0]
+    const kanaHeader = formatEdit(
+      editState({
+        ime: { mode: 'kana', reading: '', pending: '', raw: '', candidates: null, selected: 0, lookupFailed: false },
+      }),
+    ).split('\n')[0]
+
+    expect(directHeader.startsWith('EDIT[A] ')).toBe(true)
+    expect(kanaHeader.startsWith('EDIT[あ] ')).toBe(true)
+    expect(directHeader.endsWith('[A]')).toBe(false)
+    expect(kanaHeader.endsWith('[あ]')).toBe(false)
+  })
+
+  it('fits long EDIT headers to one measured display line', () => {
+    const pretextMeasure = createPretextMeasure()
+    const header = formatEdit(
+      editState({
+        path: 'research/2026-05-14/01-obsidian-local-llm-and-more-words.md',
+      }),
+      pretextMeasure,
+    ).split('\n')[0]
+
+    expect(header.startsWith('EDIT[A] ')).toBe(true)
+    expect(header.endsWith('...')).toBe(true)
+    expect(pretextMeasure(header, singleLineWidthPx).lineCount).toBe(1)
   })
 
   it('inserts composing text inside ASCII brackets', () => {
@@ -67,6 +133,17 @@ describe('edit glasses formatting', () => {
 
     expect(text).toContain('a▌[かな]bc')
     expect(text).toContain('IME: かな')
+  })
+
+  it('marks the edit footer when IME lookup failed while composing', () => {
+    const text = formatEdit(
+      editState({
+        composing: 'かな',
+        ime: { mode: 'kana', reading: 'かな', pending: '', raw: 'kana', candidates: null, selected: 0, lookupFailed: true },
+      }),
+    )
+
+    expect(text.split('\n').at(-1)).toBe('IME: かな !err')
   })
 
   it('shows conflict status with an ASCII marker', () => {
@@ -93,7 +170,7 @@ describe('edit glasses formatting', () => {
 
     for (const targetLine of [1, 7, 8, 20]) {
       const offset = lines.slice(0, targetLine - 1).join('\n').length + (targetLine === 1 ? 0 : 1)
-      const text = formatEdit(editState({ draft, cursor: { offset, line: targetLine, col: 1 } }), measure)
+      const text = formatEdit(editState({ draft, cursor: { offset, line: targetLine, col: 1 } }), wrapForty)
       const screenLines = text.split('\n')
       const body = screenLines.slice(1, 8)
 
@@ -227,6 +304,26 @@ describe('list glasses formatting', () => {
     expect(lines.at(-1)).toBe('tap:open  swipe:move  double:back')
   })
 
+  it('fits list headers, rows, and footers to one measured display line', () => {
+    const pretextMeasure = createPretextMeasure()
+    const longItems: ListItem[] = Array.from({ length: 7 }, (_, index) => ({
+      label: `even-g2-editor-phase-c-edit-unification-scroll-ime-long-display-name-2026-07-04-${index + 1}.md`,
+      kind: 'file',
+      path: `research/2026-07-04/long-display-name-${index + 1}.md`,
+    }))
+    const state = listState(longItems, { selectedIndex: 2 })
+    if (state.current.mode !== 'list') throw new Error('expected list state')
+    state.current.title = 'RECENT'
+    state.current.path = 'research/2026-07-04/obsidian-editor-g2-single-line-fit-with-long-heading'
+
+    const lines = formatScreen(state).split('\n')
+
+    expect(lines).toHaveLength(9)
+    for (const line of lines) expect(pretextMeasure(line, singleLineWidthPx).lineCount).toBe(1)
+    expect(lines[0]).toMatch(/\.\.\.|\(1\/1\)$/)
+    expect(lines.slice(1, 8).some(line => line.endsWith('...'))).toBe(true)
+  })
+
   it('formats empty lists as 9 lines', () => {
     const text = formatScreen(listState([]))
 
@@ -286,7 +383,7 @@ function editState(overrides: Partial<EditState> = {}): EditState {
     cursor: { offset: 0, line: 1, col: 1 },
     status: 'editing',
     scrollLine: null,
-    ime: { mode: 'direct', reading: '', pending: '', raw: '', candidates: null, selected: 0 },
+    ime: { mode: 'direct', reading: '', pending: '', raw: '', candidates: null, selected: 0, lookupFailed: false },
     ...overrides,
   }
 }

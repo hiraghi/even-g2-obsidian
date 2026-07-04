@@ -238,7 +238,7 @@ function syncCompanionUi(): void {
   const current = state.current
   if (current.mode === 'edit') {
     if (editor && editorPath === current.path) {
-      editor.setStatus(editorStatusText(current.status, current.message))
+      editor.setStatus(editorStatusText(current.status, current.message, current.ime.lookupFailed))
       editor.setBaseMtime(current.baseMtime)
       editor.setImeMode(current.ime.mode)
       editor.setImeCandidatesVisible(current.ime.candidates !== null)
@@ -255,7 +255,7 @@ function syncCompanionUi(): void {
         baseMtime: current.baseMtime,
         content: current.draft,
         cursorOffset: current.cursor.offset,
-        status: editorStatusText(current.status, current.message),
+        status: editorStatusText(current.status, current.message, current.ime.lookupFailed),
       },
       {
         onInput: input => {
@@ -470,15 +470,16 @@ async function runImeLookup(text: string): Promise<void> {
     const candidates = await api.imeCandidates(text)
     await dispatchImmediate({ type: 'imeCandidates', text, candidates })
   } catch {
-    await dispatchImmediate({ type: 'imeCandidates', text, candidates: [] })
+    await dispatchImmediate({ type: 'imeCandidates', text, candidates: [], error: true })
   }
 }
 
-function editorStatusText(status: string, message: string | undefined): string {
+function editorStatusText(status: string, message: string | undefined, imeLookupFailed: boolean): string {
   if (status === 'saving') return 'Saving...'
   if (status === 'conflict') return message ?? 'Server copy changed. Reload before retry.'
   if (status === 'error') return message ?? 'Save failed'
   if (status === 'confirm-discard') return message ?? 'Press discard again to confirm'
+  if (imeLookupFailed) return 'IME candidates unavailable (server?)'
   return message ?? 'Editing'
 }
 

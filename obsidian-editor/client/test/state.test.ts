@@ -318,6 +318,73 @@ describe('state reducer', () => {
     }
   })
 
+  it('kana IME Space moves candidate selection forward and wraps to the first candidate', () => {
+    const candidates = reduce(kanaCandidateState(), { type: 'imeKey', key: 'Space' }).state
+    expect(candidates.current.mode).toBe('edit')
+    if (candidates.current.mode === 'edit') expect(candidates.current.ime.selected).toBe(1)
+
+    const atEnd = kanaCandidateState()
+    if (atEnd.current.mode === 'edit') atEnd.current.ime.selected = 2
+    const wrapped = reduce(atEnd, { type: 'imeKey', key: 'Space' }).state
+    expect(wrapped.current.mode).toBe('edit')
+    if (wrapped.current.mode === 'edit') expect(wrapped.current.ime.selected).toBe(0)
+  })
+
+  it('kana IME candidate scrolls change selection without moving the editor cursor or viewport', () => {
+    const state = kanaCandidateState({ cursor: { offset: 1, line: 1, col: 2 }, scrollLine: 3 })
+    const down = reduce(state, { type: 'scrollDown' }).state
+
+    expect(down.current.mode).toBe('edit')
+    if (down.current.mode === 'edit') {
+      expect(down.current.ime.selected).toBe(1)
+      expect(down.current.cursor).toEqual({ offset: 1, line: 1, col: 2 })
+      expect(down.current.scrollLine).toBe(3)
+    }
+
+    const up = reduce(down, { type: 'scrollUp' }).state
+    expect(up.current.mode).toBe('edit')
+    if (up.current.mode === 'edit') {
+      expect(up.current.ime.selected).toBe(0)
+      expect(up.current.cursor).toEqual({ offset: 1, line: 1, col: 2 })
+      expect(up.current.scrollLine).toBe(3)
+    }
+  })
+
+  it('returns scrollDown to normal cursor movement after confirming an IME candidate', () => {
+    const committed = reduce(kanaCandidateState({ draft: 'raw\nnext' }), { type: 'click' }).state
+    const moved = reduce(committed, { type: 'scrollDown' }).state
+
+    expect(moved.current.mode).toBe('edit')
+    if (moved.current.mode === 'edit') {
+      expect(moved.current.ime.candidates).toBeNull()
+      expect(moved.current.cursor.line).toBe(2)
+      expect(moved.current.cursor.col).toBe(2)
+      expect(moved.current.scrollLine).toBeNull()
+    }
+  })
+
+  it('marks IME lookup failures without opening candidates and clears the flag on success', () => {
+    const lookup = reduce(reduce(reduce(openEdit(), { type: 'imeToggle' }).state, { type: 'imeKey', key: 'k' }).state, {
+      type: 'imeKey',
+      key: 'a',
+    }).state
+    const failed = reduce(lookup, { type: 'imeCandidates', text: 'か', candidates: [], error: true }).state
+
+    expect(failed.current.mode).toBe('edit')
+    if (failed.current.mode === 'edit') {
+      expect(failed.current.ime.candidates).toBeNull()
+      expect(failed.current.ime.lookupFailed).toBe(true)
+      expect(failed.current.composing).toBe('か')
+    }
+
+    const recovered = reduce(failed, { type: 'imeCandidates', text: 'か', candidates: ['蚊'] }).state
+    expect(recovered.current.mode).toBe('edit')
+    if (recovered.current.mode === 'edit') {
+      expect(recovered.current.ime.candidates).toEqual(['蚊'])
+      expect(recovered.current.ime.lookupFailed).toBe(false)
+    }
+  })
+
   it('kana IME empty Escape falls through to discardEdit so the editor can close', () => {
     const kana = reduce(openEdit(), { type: 'imeToggle' }).state
     const result = reduce(kana, { type: 'imeKey', key: 'Escape' })
@@ -383,6 +450,35 @@ function openEdit(): AppState {
   }).state
 }
 
+function kanaCandidateState(overrides: Partial<EditState> = {}): AppState {
+  return {
+    current: {
+      mode: 'edit',
+      title: 'note.md',
+      path: 'note.md',
+      baseMtime: 1,
+      draft: 'raw',
+      dirty: false,
+      cursor: { offset: 0, line: 1, col: 1 },
+      status: 'editing',
+      scrollLine: null,
+      ime: {
+        mode: 'kana',
+        reading: 'か',
+        pending: '',
+        raw: 'ka',
+        candidates: ['蚊', '課', '可'],
+        selected: 0,
+        lookupFailed: false,
+      },
+      composing: 'か',
+      ...overrides,
+    },
+    stack: [],
+    exitRequested: false,
+  }
+}
+
 function directIme() {
-  return { mode: 'direct' as const, reading: '', pending: '', raw: '', candidates: null, selected: 0 }
+  return { mode: 'direct' as const, reading: '', pending: '', raw: '', candidates: null, selected: 0, lookupFailed: false }
 }

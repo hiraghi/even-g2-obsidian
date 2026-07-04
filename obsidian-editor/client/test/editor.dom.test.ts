@@ -68,6 +68,31 @@ describe('mountEditor DOM behavior', () => {
     expect(textarea.value).toBe('body')
   })
 
+  it('updates the companion IME mode indicator when mode changes', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    editor = mountEditor(
+      container,
+      { path: 'note.md', baseMtime: 1, content: 'body', cursorOffset: 0 },
+      {
+        onInput: () => undefined,
+        onSave: () => undefined,
+        onDiscard: () => undefined,
+      },
+    )
+
+    const indicator = container.querySelector('.editor-ime-mode')
+    expect(indicator).not.toBeNull()
+    expect(indicator?.textContent).toBe('A')
+
+    editor.setImeMode('kana')
+    expect(indicator?.textContent).toBe('あ')
+
+    editor.setImeMode('direct')
+    expect(indicator?.textContent).toBe('A')
+  })
+
   it('moves ArrowDown by G2 wrapped line units and emits the selection', () => {
     const container = document.createElement('div')
     document.body.append(container)

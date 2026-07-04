@@ -19,7 +19,9 @@ const TRUNCATION_MARKER = '...'
 // widthPx: the 576px container loses 16px to padding on the device — lines
 // measured at 561-565px wrap on the simulator while 559px fits, so the
 // effective text width is 560px, not 576-2*paddingLength=568.
-const EDIT_BODY_BOX: PaginateBox = { widthPx: 560, heightPx: 189, lineHeightPx: 27 }
+export const EDIT_BODY_BOX: PaginateBox = { widthPx: 560, heightPx: 189, lineHeightPx: 27 }
+export const SINGLE_LINE_SAFETY_PX = 12
+export const SINGLE_LINE_WIDTH_PX = EDIT_BODY_BOX.widthPx - SINGLE_LINE_SAFETY_PX
 const TEXT_ENCODER = new TextEncoder()
 
 export interface GlassesRenderer {
@@ -89,17 +91,18 @@ export function formatEdit(state: EditState, measure: MeasureFn = createPretextM
   const bottom = Math.min(totalLines - 1, top + LIST_BODY_ROWS - 1)
   const status = editStatus(state)
   const dirty = state.dirty ? '*' : ''
+  const kanaMark = state.ime.mode === 'kana' ? 'あ' : 'A'
   const footer = state.ime.candidates
     ? formatImeCandidates(state.ime.candidates, state.ime.selected)
     : state.composing
-      ? `IME: ${state.composing}`
+      ? `IME: ${state.composing}${state.ime.lookupFailed ? ' !err' : ''}`
       : `Click:close Double:save L${top + 1}-${bottom + 1}/${totalLines}`
 
   return fitScreen([
-    `EDIT ${compactPath(state.path)} Ln ${state.cursor.line},Col ${state.cursor.col} ${dirty} ${status} [${state.ime.mode === 'kana' ? 'あ' : 'A'}]`.trim(),
+    `EDIT[${kanaMark}] ${compactPath(state.path)} Ln ${state.cursor.line},Col ${state.cursor.col} ${dirty} ${status}`.trim(),
     lineWindowText(units, top),
     footer,
-  ])
+  ], measure)
 }
 
 export function formatMirror(state: MirrorState, measure: MeasureFn = createPretextMeasure()): string {
@@ -113,7 +116,7 @@ export function formatMirror(state: MirrorState, measure: MeasureFn = createPret
     `MIRROR ${compactPath(state.path)} L${top + 1}-${bottom + 1}/${totalLines}`,
     lineWindowText(units, top),
     state.composing ? `IME: ${state.composing}` : 'obsidian mirror  double:back',
-  ])
+  ], measure)
 }
 
 export function editMirrorInfo(
@@ -156,24 +159,24 @@ function formatList(state: ListState, measure: MeasureFn = createPretextMeasure(
   while (lines.length < LIST_BODY_ROWS) lines.push('')
 
   return [
-    `${state.title} ${compactPath(state.path)} (${selectedPage + 1}/${totalPages})`.trim(),
+    fitSingleLine(`${state.title} ${compactPath(state.path)} (${selectedPage + 1}/${totalPages})`.trim(), measure),
     ...lines,
-    'tap:open  swipe:move  double:back',
+    fitSingleLine('tap:open  swipe:move  double:back', measure),
   ].join('\n')
 }
 
-// List rows must stay on a single display line: a wrapped row grows the body
-// past 7 lines and pushes the footer hints off the 288px container.
-export function fitListRow(row: string, measure: MeasureFn = createPretextMeasure()): string {
-  if (measuredLines(row, EDIT_BODY_BOX.widthPx, measure) <= 1) return row
+// Metadata and list rows must stay on a single display line: wrapping grows the
+// body past 7 lines and pushes content down or off the 288px container.
+export function fitSingleLine(line: string, measure: MeasureFn = createPretextMeasure()): string {
+  if (measuredLines(line, SINGLE_LINE_WIDTH_PX, measure) <= 1) return line
 
   let low = 0
-  let high = row.length
+  let high = line.length
   let best = 0
 
   while (low <= high) {
     const mid = Math.floor((low + high) / 2)
-    if (measuredLines(`${row.slice(0, mid)}${TRUNCATION_MARKER}`, EDIT_BODY_BOX.widthPx, measure) <= 1) {
+    if (measuredLines(`${line.slice(0, mid)}${TRUNCATION_MARKER}`, SINGLE_LINE_WIDTH_PX, measure) <= 1) {
       best = mid
       low = mid + 1
     } else {
@@ -181,7 +184,11 @@ export function fitListRow(row: string, measure: MeasureFn = createPretextMeasur
     }
   }
 
-  return `${row.slice(0, best)}${TRUNCATION_MARKER}`
+  return `${line.slice(0, best)}${TRUNCATION_MARKER}`
+}
+
+export function fitListRow(row: string, measure: MeasureFn = createPretextMeasure()): string {
+  return fitSingleLine(row, measure)
 }
 
 class DebouncedGlassesRenderer implements GlassesRenderer {
@@ -251,9 +258,9 @@ class DebouncedGlassesRenderer implements GlassesRenderer {
   }
 }
 
-function fitScreen(parts: [string, string, string]): string {
+function fitScreen(parts: [string, string, string], measure: MeasureFn): string {
   const [header, body, footer] = parts
-  return `${truncateLine(header)}\n${body.slice(0, 1700)}\n${truncateLine(footer)}`
+  return `${fitSingleLine(truncateLine(header), measure)}\n${body.slice(0, 1700)}\n${fitSingleLine(truncateLine(footer), measure)}`
 }
 
 export function renderEditDraft(draft: string, offset: number, composing: string | undefined): string {
