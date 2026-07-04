@@ -1,0 +1,13 @@
+{
+  "name": "even-g2-obsidian",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Browse and edit an Obsidian vault on Even Realities G2 glasses, with live editor mirroring.",
+  "license": "MIT",
+  "author": "hiraghi",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "install-plugin": "node scripts/install-plugin.mjs"
+  }
+}

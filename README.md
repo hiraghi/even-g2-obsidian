@@ -42,6 +42,17 @@
 
 ## Quick start
 
+The fastest path is the guided setup. It creates the git-ignored local config files
+(`server/.env`, `client/app.json`) for your connection profile — `localhost`, `lan`,
+`tailscale`, or `cloudflare-warp` (private Cloudflare WARP / Zero Trust network):
+
+```bash
+npm run setup            # interactive
+```
+
+Or hand [`SETUP.md`](SETUP.md) to an AI coding agent to configure the clone for you.
+The manual steps below do the same thing by hand.
+
 ### 1. Start the vault API server
 
 ```bash
@@ -142,7 +153,9 @@ cd obsidian-mirror-plugin && npm install && npm test && npm run build
 │   ├── start-emulator.cmd/.ps1 # Windows dev launcher (Vite + EvenHub simulator)
 │   └── start-emulator.local.ps1.example
 ├── obsidian-mirror-plugin/     # Obsidian plugin (relay + direct hub)
+├── scripts/setup.mjs           # guided config generator (npm run setup)
 ├── scripts/install-plugin.mjs  # copies the plugin into a vault
+├── SETUP.md                    # setup procedure (agent- or human-driven)
 ├── LICENSE
 └── README.md / README.ja.md
 ```

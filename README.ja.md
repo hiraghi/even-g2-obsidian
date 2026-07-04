@@ -42,6 +42,18 @@
 
 ## クイックスタート
 
+一番簡単なのはガイド付きセットアップです。接続プロファイル(`localhost` / `lan` /
+`tailscale` / `cloudflare-warp`(Cloudflare WARP / Zero Trust の非公開ネットワーク))
+に合わせて、git-ignore されるローカル設定ファイル(`server/.env`、`client/app.json`)を
+生成します:
+
+```bash
+npm run setup            # 対話式
+```
+
+あるいは [`SETUP.md`](SETUP.md) を AI コーディングエージェントに渡せば、クローンを
+自動で構成させられます。以下の手動手順は同じことを手作業で行うものです。
+
 ### 1. vault API サーバーを起動する
 
 ```bash
@@ -142,7 +154,9 @@ cd obsidian-mirror-plugin && npm install && npm test && npm run build
 │   ├── start-emulator.cmd/.ps1 # Windows 開発ランチャー (Vite + EvenHub シミュレータ)
 │   └── start-emulator.local.ps1.example
 ├── obsidian-mirror-plugin/     # Obsidian プラグイン (リレー + 直結ハブ)
+├── scripts/setup.mjs           # ガイド付き設定生成 (npm run setup)
 ├── scripts/install-plugin.mjs  # プラグインを vault にコピー
+├── SETUP.md                    # セットアップ手順(エージェント/手動)
 ├── LICENSE
 └── README.md / README.ja.md
 ```
